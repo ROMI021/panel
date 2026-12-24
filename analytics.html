@@ -12,7 +12,7 @@
     <!-- FontAwesome for Premium Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
     <style>
         :root {
@@ -330,10 +330,8 @@
             <span class="filter-label">Stratégie Active</span>
             <select id="strategy-select" class="glass-select">
                 <option value="all">💼 Portefeuille Global Consolidé</option>
-                <option value="nas100">🤖 SMC NAS100</option>
-                <option value="xauusd">🥇 SMC XAUUSD</option>
-                <option value="eurusd">📈 EURUSD Trend</option>
                 <option value="gold">🏆 GOLD Trend</option>
+                <option value="btc">⚡ BTC Trend</option>
             </select>
         </div>
 
@@ -356,7 +354,7 @@
                 <span class="summary-value text-red" id="sum-max-dd">-</span>
             </div>
             <div class="summary-item">
-                <span class="summary-label">Taux de Réussite</span>
+                <span class="summary-label">Taux de Réussite (hors BE)</span>
                 <span class="summary-value" id="sum-win-rate">-</span>
             </div>
             <div class="summary-item">
@@ -427,18 +425,29 @@
                 </div>
             </div>
         </div>
+        <p id="data-provenance" style="text-align:center;font-size:10px;line-height:1.4;color:var(--text-secondary);margin:16px 0 8px;"></p>
     </div>
 
     <!-- Data scripts -->
-    <script src="strategy_config.js"></script>
-    <script src="trades_data.js"></script>
+    <script src="strategy_config.js?v=20261224045106"></script>
+    <script src="trades_data.js?v=20261224045106"></script>
 
     <script>
-        const STARTING_BALANCE = 10000.00;
+        const STARTING_BALANCE = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
+            ? STRATEGY_CONFIG.account.capital : 5000;
         let chartInstances = {};
+        const META = (typeof TRADES_META !== 'undefined') ? TRADES_META : null;
+        const DATA_START = META && META.periodStart ? META.periodStart.split(' ')[0] : '2023-11-01';
+        const ACTIVE_KEYS = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.activeStrategyKeys) || [];
 
-        // Day and Month translation maps
-        const dayNames = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
+        // "AAAA-MM-JJ HH:MM:SS" (heure serveur MT5) -> Date locale. Le format avec espace
+        // donne "Invalid Date" dans Safari / la webview Telegram iOS : on passe en ISO "T".
+        const parseTs = (s) => new Date(String(s || '').trim().replace(' ', 'T'));
+        // Résultat du trade (WIN / LOSS / BE) ; repli sur le signe du PnL si absent.
+        const resultOf = (t) => t.r || (t.p > 0 ? 'WIN' : t.p < 0 ? 'LOSS' : 'BE');
+
+        // Day and Month translation maps (index 0 = lundi ... 6 = dimanche)
+        const dayNames = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
         const monthFrench = {
             1: "Janvier", 2: "Février", 3: "Mars", 4: "Avril", 5: "Mai", 6: "Juin",
             7: "Juillet", 8: "Août", 9: "Septembre", 10: "Octobre", 11: "Novembre", 12: "Décembre"
@@ -457,11 +466,37 @@
 
         // Strategy selector
         const strategySelect = document.getElementById('strategy-select');
+        if (typeof STRATEGY_CONFIG !== 'undefined' && Array.isArray(STRATEGY_CONFIG.activeStrategyKeys)) {
+            // Liste construite depuis le registre : seules les stratégies actives apparaissent.
+            Array.from(strategySelect.options).forEach(opt => {
+                if (opt.value !== 'all') opt.remove();
+            });
+            STRATEGY_CONFIG.activeStrategyKeys.forEach(key => {
+                const s = (STRATEGY_CONFIG.strategies || {})[key] || {};
+                strategySelect.add(new Option(`${s.icon || '•'} ${s.label || key}`, key));
+            });
+        }
         strategySelect.addEventListener('change', () => {
             const activeBtn = document.querySelector('.preset-btn.active');
             const months = activeBtn ? activeBtn.getAttribute('data-months') : 'max';
             runAnalysis(months);
         });
+
+        // Navigation parameters forwarding
+        const navLive = document.getElementById('nav-live');
+        if (navLive) {
+            navLive.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.location.href = 'index.html' + window.location.search;
+            });
+        }
+        const navBacktest = document.getElementById('nav-backtest');
+        if (navBacktest) {
+            navBacktest.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.location.href = 'backtest.html' + window.location.search;
+            });
+        }
 
         // Main initial setup
         window.addEventListener('DOMContentLoaded', () => {
@@ -470,6 +505,13 @@
                 return;
             }
             runAnalysis("max");
+            if (META) {
+                const fmtDay = (d) => new Date(d.replace(' ', 'T')).toLocaleDateString('fr-FR');
+                const end = META.periodEnd || META.generatedAt;
+                document.getElementById('data-provenance').innerText =
+                    `Données : rapport portefeuille du ${fmtDay(end)} · ${META.trades} trades du ` +
+                    `${fmtDay(META.periodStart)} au ${fmtDay(end)} · résultats simulés, pas une garantie de performance.`;
+            }
         });
 
         function runAnalysis(monthsPreset) {
@@ -480,8 +522,14 @@
             let tradesSortedExit = ALL_TRADES.slice().sort((a, b) => a.x.localeCompare(b.x));
             if (tradesSortedExit.length === 0) return;
 
-            const maxDate = new Date("2026-05-15 23:59:59");
-            let startDate = new Date("2023-11-01 00:00:00");
+            // Date maximale dynamique issue des trades
+            const latestDateStr = ALL_TRADES.reduce((max, t) => {
+                const dt = (t.x || t.e || '').split(' ')[0];
+                return dt > max ? dt : max;
+            }, DATA_START);
+
+            const maxDate = parseTs(latestDateStr + " 23:59:59");
+            let startDate = parseTs(DATA_START + " 00:00:00");
 
             if (monthsPreset !== "max") {
                 const monthsLimit = parseInt(monthsPreset);
@@ -490,7 +538,7 @@
             }
 
             const filteredTrades = tradesSortedExit.filter(t => {
-                const d = new Date(t.x);
+                const d = parseTs(t.e || t.x);
                 const isStratMatch = selectedStrategy === 'all' || t.s === selectedStrategy;
                 return isStratMatch && d >= startDate && d <= maxDate;
             });
@@ -524,7 +572,7 @@
             }
 
             // Daily Stats
-            const dailyStats = Array.from({ length: 5 }, () => ({ wins: 0, losses: 0, be: 0, pnl: 0 }));
+            const dailyStats = Array.from({ length: 7 }, () => ({ wins: 0, losses: 0, be: 0, pnl: 0 }));
             // Hourly Stats
             const hourlyStats = Array.from({ length: 24 }, () => ({ wins: 0, losses: 0, be: 0, pnl: 0 }));
 
@@ -541,18 +589,16 @@
 
                 equityPoints.push({ time: t.x, balance: equity, dd: dd });
 
-                if (pnl > 0) {
-                    totalWins++;
-                    grossProfit += pnl;
-                } else if (pnl < 0) {
-                    totalLosses++;
-                    grossLoss += Math.abs(pnl);
-                } else {
-                    totalBE++;
-                }
+                // PF sur le signe du PnL ; Win/Loss/BE sur le résultat du trade (comme le rapport).
+                if (pnl > 0) grossProfit += pnl;
+                else if (pnl < 0) grossLoss += Math.abs(pnl);
+                const res = resultOf(t);
+                if (res === 'WIN') totalWins++;
+                else if (res === 'LOSS') totalLosses++;
+                else totalBE++;
 
                 // Monthly grouping
-                const exitDateObj = new Date(t.x);
+                const exitDateObj = parseTs(t.x);
                 const mKey = `${exitDateObj.getFullYear()}-${String(exitDateObj.getMonth() + 1).padStart(2, '0')}`;
                 if (!monthlyData[mKey]) {
                     monthlyData[mKey] = { pnl: 0, count: 0, label: `${monthFrench[exitDateObj.getMonth() + 1]} ${exitDateObj.getFullYear()}` };
@@ -566,29 +612,27 @@
                     stratStats[sKey] = { label: t.s, asset: '', count: 0, wins: 0, losses: 0, be: 0, pnl: 0 };
                 }
                 stratStats[sKey].count++;
-                if (t.r === 'WIN') stratStats[sKey].wins++;
-                else if (t.r === 'LOSS') stratStats[sKey].losses++;
-                else if (t.r === 'BE') stratStats[sKey].be++;
+                if (res === 'WIN') stratStats[sKey].wins++;
+                else if (res === 'LOSS') stratStats[sKey].losses++;
+                else stratStats[sKey].be++;
                 stratStats[sKey].pnl += pnl;
             });
 
-            // Entry-based grouping for weekdays/hours
+            // Entry-based grouping for weekdays/hours (BTC 7 j/7 : samedi/dimanche inclus)
             tradesSortedEntry.forEach(t => {
-                const entryDateObj = new Date(t.e);
-                const weekday = entryDateObj.getDay();
+                const entryDateObj = parseTs(t.e);
+                const idx = (entryDateObj.getDay() + 6) % 7; // 0 = lundi ... 6 = dimanche
                 const hour = entryDateObj.getHours();
+                const res = resultOf(t);
 
-                if (weekday !== 0 && weekday !== 6) {
-                    const idx = weekday - 1;
-                    if (t.r === 'WIN') dailyStats[idx].wins++;
-                    else if (t.r === 'LOSS') dailyStats[idx].losses++;
-                    else if (t.r === 'BE') dailyStats[idx].be++;
-                    dailyStats[idx].pnl += t.p;
-                }
+                if (res === 'WIN') dailyStats[idx].wins++;
+                else if (res === 'LOSS') dailyStats[idx].losses++;
+                else dailyStats[idx].be++;
+                dailyStats[idx].pnl += t.p;
 
-                if (t.r === 'WIN') hourlyStats[hour].wins++;
-                else if (t.r === 'LOSS') hourlyStats[hour].losses++;
-                else if (t.r === 'BE') hourlyStats[hour].be++;
+                if (res === 'WIN') hourlyStats[hour].wins++;
+                else if (res === 'LOSS') hourlyStats[hour].losses++;
+                else hourlyStats[hour].be++;
                 hourlyStats[hour].pnl += t.p;
             });
 
@@ -605,6 +649,11 @@
             document.getElementById('sum-max-dd').innerText = `-${maxDDVal.toLocaleString('fr-FR', {maximumFractionDigits: 0})} $ (-${maxDDPct.toFixed(1)}%)`;
             document.getElementById('sum-win-rate').innerText = `${winRate.toFixed(1)}%`;
             document.getElementById('sum-profit-factor').innerText = profitFactor === Infinity ? '∞' : profitFactor.toFixed(2);
+
+            // Stratégies archivées sans trade : pas de barre à 0 dans les graphiques.
+            Object.keys(stratStats).forEach(key => {
+                if (stratStats[key].count === 0 && !ACTIVE_KEYS.includes(key)) delete stratStats[key];
+            });
 
             // 3. Render all Charts
             renderEquityChart(equityPoints);
@@ -677,6 +726,8 @@
                             backgroundColor: gradientBal,
                             fill: true,
                             tension: 0.2,
+                            pointRadius: 0,
+                            pointHoverRadius: 3,
                             yAxisID: 'y'
                         },
                         {
@@ -688,6 +739,8 @@
                             backgroundColor: gradientDD,
                             fill: true,
                             tension: 0.2,
+                            pointRadius: 0,
+                            pointHoverRadius: 3,
                             yAxisID: 'yDD'
                         }
                     ]
@@ -724,8 +777,11 @@
             const colors = ['#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#06b6d4', '#ec4899'];
 
             Object.keys(stats).forEach(k => {
-                labels.push(stats[k].label);
-                data.push(Math.max(0, stats[k].pnl)); // Plot positive contributions
+                // Un anneau ne peut pas montrer une part négative : la stratégie perdante
+                // reste dans la légende avec sa perte, mais sa part est à 0.
+                const pnl = stats[k].pnl;
+                labels.push(pnl < 0 ? `${stats[k].label} (perte ${Math.round(pnl)} $)` : stats[k].label);
+                data.push(Math.max(0, pnl));
             });
 
             chartInstances['strategyPnl'] = new Chart(ctx, {
@@ -741,10 +797,11 @@
                 },
                 options: {
                     ...getChartDefaults(),
+                    scales: {}, // pas d'axes x/y sur un anneau
                     plugins: {
                         ...getChartDefaults().plugins,
                         legend: {
-                            position: 'right',
+                            position: 'bottom',
                             labels: { color: 'rgba(255, 255, 255, 0.8)', font: { family: 'Outfit', size: 10 } }
                         }
                     }
@@ -840,13 +897,17 @@
             destroyChart('weekday');
             const ctx = document.getElementById('chart-weekday').getContext('2d');
 
-            const pnls = dailyStats.map(s => s.pnl);
+            // Lundi-vendredi toujours affichés ; samedi/dimanche seulement s'ils ont des trades.
+            const shown = dailyStats
+                .map((s, i) => ({ s, i }))
+                .filter(({ s, i }) => i < 5 || (s.wins + s.losses + s.be) > 0);
+            const pnls = shown.map(({ s }) => s.pnl);
             const colors = pnls.map(p => p >= 0 ? 'rgba(16, 185, 129, 0.8)' : 'rgba(239, 68, 68, 0.8)');
 
             chartInstances['weekday'] = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: dayNames,
+                    labels: shown.map(({ i }) => dayNames[i]),
                     datasets: [{
                         label: 'Gain / Perte ($)',
                         data: pnls,

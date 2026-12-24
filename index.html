@@ -234,6 +234,17 @@
             font-weight: 700;
         }
 
+        .circle-pnl-sub {
+            display: block;
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        [data-hidden-archived] {
+            display: none !important;
+        }
+
         /* Process Grid */
         .process-title {
             font-size: 14px;
@@ -383,7 +394,7 @@
 
     <!-- Top Tabs Navigation -->
     <div class="nav-tabs">
-        <div class="nav-tab active">
+        <div class="nav-tab active" aria-current="page">
             <i class="fa-solid fa-gauge-high"></i> Live Monitor
         </div>
         <a id="nav-backtest" href="backtest.html" class="nav-tab">
@@ -407,15 +418,17 @@
             <i class="fa-solid fa-server" style="color: var(--accent-green)"></i>
         </div>
 
+        <div id="account-note" role="status" style="font-size: 12px; margin-bottom: 12px; color: var(--text-secondary);"></div>
+
         <!-- Financial Metrics Grid -->
         <div class="metrics-grid">
             <div class="metric-box">
                 <span class="metric-label">Solde Compte</span>
-                <span class="metric-value" id="val-balance">10,000.00$</span>
+                <span class="metric-value" id="val-balance">—</span>
             </div>
             <div class="metric-box">
-                <span class="metric-label">Équité Réelle</span>
-                <span class="metric-value" id="val-equity">10,000.00$</span>
+                <span class="metric-label">Équité</span>
+                <span class="metric-value" id="val-equity">—</span>
             </div>
         </div>
 
@@ -429,13 +442,14 @@
             </svg>
             <div class="circle-label">
                 <span class="circle-pnl-title">PnL Journalier</span>
-                <span class="circle-pnl-value" id="val-pnl">+0.00$</span>
+                <span class="circle-pnl-value" id="val-pnl">—</span>
+                <span class="circle-pnl-sub" id="val-pnl-sub"></span>
             </div>
         </div>
     </div>
 
-    <!-- Coordination Or + Risque -->
-    <div class="glass-card">
+    <!-- Coordination Or : n'a de sens que si les deux bots or sont actifs -->
+    <div class="glass-card" id="card-xau-coordination" data-requires="xauusd">
         <div class="process-title">
             <span><i class="fa-solid fa-link"></i> Coordination Or (XAUUSD)</span>
         </div>
@@ -444,7 +458,7 @@
     </div>
 
     <div class="glass-card">
-        <div class="process-title"><span><i class="fa-solid fa-shield-halved"></i> Risque & FTMO</span></div>
+        <div class="process-title"><span><i class="fa-solid fa-shield-halved"></i> Risque &amp; Règles Compte</span></div>
         <div id="risk-ftmo-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;"></div>
     </div>
 
@@ -454,21 +468,25 @@
             <span><i class="fa-solid fa-microchip"></i> Statut des Processus VPS</span>
         </div>
         <div class="process-grid">
-            <div class="process-card">
+            <div class="process-card" data-strategy="nas100">
                 <span class="process-info"><i class="fa-solid fa-robot"></i> NAS100</span>
                 <span class="process-dot" id="dot-nas100"></span>
             </div>
-            <div class="process-card">
+            <div class="process-card" data-strategy="xauusd">
                 <span class="process-info"><i class="fa-solid fa-coins"></i> XAUUSD</span>
                 <span class="process-dot" id="dot-xauusd"></span>
             </div>
-            <div class="process-card">
+            <div class="process-card" data-strategy="eurusd">
                 <span class="process-info"><i class="fa-solid fa-chart-line"></i> EURUSD</span>
                 <span class="process-dot" id="dot-eurusd"></span>
             </div>
-            <div class="process-card">
+            <div class="process-card" data-strategy="gold">
                 <span class="process-info"><i class="fa-solid fa-gem"></i> GOLD Trend</span>
                 <span class="process-dot" id="dot-gold"></span>
+            </div>
+            <div class="process-card" data-strategy="btc">
+                <span class="process-info"><i class="fa-brands fa-bitcoin"></i> BTC Trend</span>
+                <span class="process-dot" id="dot-btc"></span>
             </div>
             <div class="process-card">
                 <span class="process-info"><i class="fa-solid fa-eye"></i> Monitor</span>
@@ -503,7 +521,7 @@
         <div style="display: flex; flex-direction: column; gap: 8px;">
 
             <!-- NAS100 SMC -->
-            <details class="hours-details"
+            <details class="hours-details" data-strategy="nas100"
                 style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px;">
                 <summary
                     style="font-size: 13px; font-weight: 700; cursor: pointer; outline: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
@@ -513,7 +531,7 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <label class="switch" onclick="event.stopPropagation()">
-                            <input type="checkbox" id="toggle-nas100">
+                            <input type="checkbox" id="toggle-nas100" aria-label="Activer ou couper NAS100 SMC">
                             <span class="slider round"></span>
                         </label>
                         <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-secondary);"></i>
@@ -523,7 +541,7 @@
             </details>
 
             <!-- XAUUSD SMC -->
-            <details class="hours-details"
+            <details class="hours-details" data-strategy="xauusd"
                 style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px;">
                 <summary
                     style="font-size: 13px; font-weight: 700; cursor: pointer; outline: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
@@ -533,7 +551,7 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <label class="switch" onclick="event.stopPropagation()">
-                            <input type="checkbox" id="toggle-xauusd">
+                            <input type="checkbox" id="toggle-xauusd" aria-label="Activer ou couper XAUUSD SMC">
                             <span class="slider round"></span>
                         </label>
                         <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-secondary);"></i>
@@ -543,7 +561,7 @@
             </details>
 
             <!-- EURUSD Trend -->
-            <details class="hours-details"
+            <details class="hours-details" data-strategy="eurusd"
                 style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px;">
                 <summary
                     style="font-size: 13px; font-weight: 700; cursor: pointer; outline: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
@@ -553,7 +571,7 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <label class="switch" onclick="event.stopPropagation()">
-                            <input type="checkbox" id="toggle-eurusd">
+                            <input type="checkbox" id="toggle-eurusd" aria-label="Activer ou couper EURUSD Trend">
                             <span class="slider round"></span>
                         </label>
                         <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-secondary);"></i>
@@ -563,7 +581,7 @@
             </details>
 
             <!-- Gold Trend -->
-            <details class="hours-details"
+            <details class="hours-details" data-strategy="gold"
                 style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px;">
                 <summary
                     style="font-size: 13px; font-weight: 700; cursor: pointer; outline: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
@@ -573,13 +591,33 @@
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <label class="switch" onclick="event.stopPropagation()">
-                            <input type="checkbox" id="toggle-gold">
+                            <input type="checkbox" id="toggle-gold" aria-label="Activer ou couper Gold Trend">
                             <span class="slider round"></span>
                         </label>
                         <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-secondary);"></i>
                     </div>
                 </summary>
                 <div id="hours-badges-gold" class="hours-badges-wrap" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px;"></div>
+            </details>
+
+            <!-- BTC Trend -->
+            <details class="hours-details" data-strategy="btc"
+                style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px;">
+                <summary
+                    style="font-size: 13px; font-weight: 700; cursor: pointer; outline: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span>BTC Trend</span>
+                        <span id="badge-status-btc" class="process-badge inactive">OFF</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <label class="switch" onclick="event.stopPropagation()">
+                            <input type="checkbox" id="toggle-btc" aria-label="Activer ou couper BTC Trend">
+                            <span class="slider round"></span>
+                        </label>
+                        <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-secondary);"></i>
+                    </div>
+                </summary>
+                <div id="hours-badges-btc" class="hours-badges-wrap" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px;"></div>
             </details>
 
         </div>
@@ -597,8 +635,8 @@
         </button>
     </div>
 
-    <script src="strategy_config.js"></script>
-    <script src="panel_app.js"></script>
+    <script src="strategy_config.js?v=20261224045106"></script>
+    <script src="panel_app.js?v=20261224045106"></script>
 </body>
 
 </html>

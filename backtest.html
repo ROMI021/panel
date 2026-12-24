@@ -12,8 +12,8 @@
     <!-- Telegram WebApp JS SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Data Source -->
-    <script src="strategy_config.js"></script>
-    <script src="trades_data.js"></script>
+    <script src="strategy_config.js?v=20261224045106"></script>
+    <script src="trades_data.js?v=20261224045106"></script>
     <style>
         :root {
             --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -388,6 +388,14 @@
             border: 1px solid var(--glass-border);
             margin-bottom: 8px;
             font-size: 12px;
+            gap: 4px 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Valeur à droite, jamais coupée au milieu sur mobile */
+        .challenge-badge > span:last-child {
+            white-space: nowrap;
+            margin-left: auto;
         }
 
         .challenge-badge.success {
@@ -762,6 +770,12 @@
             background: rgba(245, 158, 11, 0.02);
             border-color: rgba(245, 158, 11, 0.15);
         }
+        .data-note {
+            font-size: 10px;
+            line-height: 1.4;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
     </style>
 </head>
 
@@ -797,10 +811,8 @@
             <label class="form-label" for="strategy-select">Stratégie Active</label>
             <select id="strategy-select" class="glass-select">
                 <option value="all">💼 Portefeuille Global Consolidé</option>
-                <option value="nas100">🤖 SMC NAS100</option>
-                <option value="xauusd">🥇 SMC XAUUSD</option>
-                <option value="eurusd">📈 EURUSD Trend</option>
                 <option value="gold">🏆 GOLD Trend</option>
+                <option value="btc">⚡ BTC Trend</option>
             </select>
         </div>
 
@@ -808,11 +820,11 @@
         <div class="date-grid">
             <div class="input-group">
                 <label class="form-label" for="start-date">Date de Début</label>
-                <input type="date" id="start-date" class="glass-input" value="2023-11-01">
+                <input type="date" id="start-date" class="glass-input">
             </div>
             <div class="input-group">
                 <label class="form-label" for="end-date">Date de Fin</label>
-                <input type="date" id="end-date" class="glass-input" value="2026-05-15">
+                <input type="date" id="end-date" class="glass-input">
             </div>
         </div>
 
@@ -828,19 +840,21 @@
 
     <!-- Prop Firm Challenge Status -->
     <div class="glass-card">
-        <label class="form-label">🏆 Statut du Challenge Prop Firm (Compte 10k$)</label>
+        <label class="form-label" id="funded-title">🛡️ Règles du compte financé</label>
         <div id="challenge-phase1" class="challenge-badge">
-            <span>🎯 <strong>Phase 1</strong> (Objectif +10% / +1,000 $)</span>
+            <span>📅 <strong>Perte journalière max</strong> <span id="label-daily-limit"></span></span>
             <span id="badge-p1">-</span>
         </div>
         <div id="challenge-phase2" class="challenge-badge">
-            <span>🎯 <strong>Phase 2</strong> (Objectif +5% / +500 $)</span>
+            <span>📉 <strong>Perte max suiveuse</strong> <span id="label-trailing-limit"></span></span>
             <span id="badge-p2">-</span>
         </div>
         <div id="challenge-funded" class="challenge-badge">
-            <span>🛡️ <strong>Compte Financé Réel</strong></span>
+            <span>🏁 <strong>Compte sur la période</strong></span>
             <span id="badge-funded">-</span>
         </div>
+        <p class="data-note">Calculé sur les clôtures de trades. Le rapport officiel ajoute le flottant
+            (pire cas intrabar) : ses pires valeurs sont donc un peu plus élevées.</p>
     </div>
 
     <!-- Equity & Drawdown Curves Chart -->
@@ -879,7 +893,7 @@
                 <span class="stat-value negative" id="stat-max-dd">-</span>
             </div>
             <div class="stat-box">
-                <span class="stat-label">Daily Drawdown Max</span>
+                <span class="stat-label">Perte journalière max</span>
                 <span class="stat-value negative" id="stat-daily-dd">-</span>
             </div>
             <div class="stat-box">
@@ -887,7 +901,7 @@
                 <span class="stat-value" id="stat-profit-factor">-</span>
             </div>
             <div class="stat-box">
-                <span class="stat-label">Taux de Réussite</span>
+                <span class="stat-label">Taux de Réussite (hors BE)</span>
                 <span class="stat-value" id="stat-win-rate">-</span>
             </div>
         </div>
@@ -900,7 +914,7 @@
             <i class="fa-solid fa-chevron-down" id="arrow-heatmap"></i>
         </div>
         <div class="accordion-content" id="content-heatmap">
-            <label class="form-label">Heures actives (heure serveur MT5) vs jours ouvrés</label>
+            <label class="form-label">Heures d'entrée (heure serveur MT5) vs jours de la semaine</label>
             <div class="heatmap-container" id="heatmap-grid-container">
                 <!-- Header Hours -->
                 <div class="heatmap-header-row" id="heatmap-header-hours">
@@ -966,7 +980,7 @@
         </div>
         <div class="accordion-content" id="content-collision">
             <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.4;">
-                Heures en <strong>heure serveur MT5</strong>. Trades or filtrés comme en live (une seule position XAUUSD SMC ou Gold Trend).
+                Heures en <strong>heure serveur MT5</strong>. Une collision = au moins deux stratégies ouvertes dans la même heure ; le risque affiché est la somme de leurs risques par trade.
             </p>
             <div class="accordion-row">
                 <span>Nombre de Collisions Détectées</span>
@@ -1040,6 +1054,8 @@
         </div>
     </div>
 
+    <p class="data-note" id="data-provenance" style="text-align:center;"></p>
+
     <!-- Bottom Actions -->
     <div class="action-group">
         <a id="btn-back-live" href="index.html" class="btn-premium">
@@ -1048,7 +1064,18 @@
     </div>
 
     <script>
-        const STARTING_BALANCE = 10000.00;
+        // Contrat unique généré depuis core/master_config.py (ops/generate_webapp_config.py)
+        const ACCOUNT = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
+            ? STRATEGY_CONFIG.account : { capital: 5000, dailyLossPct: 3, trailingMaxLossPct: 5 };
+        const STARTING_BALANCE = ACCOUNT.capital;
+        // Période et provenance du dernier rapport portefeuille (ops/generate_webapp_data.py)
+        const META = (typeof TRADES_META !== 'undefined') ? TRADES_META : null;
+        const DATA_START = META && META.periodStart ? META.periodStart.split(' ')[0] : '2023-11-01';
+        // "AAAA-MM-JJ HH:MM:SS" (heure serveur MT5) -> Date locale. Le format avec espace
+        // donne "Invalid Date" dans Safari / la webview Telegram iOS : on passe en ISO "T".
+        const parseTs = (s) => new Date(String(s || '').trim().replace(' ', 'T'));
+        // Résultat du trade (WIN / LOSS / BE) ; repli sur le signe du PnL si absent.
+        const resultOf = (t) => t.r || (t.p > 0 ? 'WIN' : t.p < 0 ? 'LOSS' : 'BE');
 
         // Initialize elements
         const strategySelect = document.getElementById('strategy-select');
@@ -1072,6 +1099,53 @@
             e.preventDefault();
             window.location.href = 'index.html' + window.location.search;
         });
+        const navAnalytics = document.getElementById('nav-analytics');
+        if (navAnalytics) {
+            navAnalytics.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.location.href = 'analytics.html' + window.location.search;
+            });
+        }
+
+        // N'afficher que les stratégies actives du registre (les autres n'ont plus de trades exportés)
+        if (typeof STRATEGY_CONFIG !== 'undefined' && Array.isArray(STRATEGY_CONFIG.activeStrategyKeys)) {
+            // Liste construite depuis le registre : seules les stratégies actives apparaissent.
+            Array.from(strategySelect.options).forEach(opt => {
+                if (opt.value !== 'all') opt.remove();
+            });
+            STRATEGY_CONFIG.activeStrategyKeys.forEach(key => {
+                const s = (STRATEGY_CONFIG.strategies || {})[key] || {};
+                strategySelect.add(new Option(`${s.icon || '•'} ${s.label || key}`, key));
+            });
+        }
+        if (META) {
+            const fmtDay = (d) => new Date(d.replace(' ', 'T')).toLocaleDateString('fr-FR');
+            document.getElementById('data-provenance').innerText =
+                `Données : rapport portefeuille du ${fmtDay(META.periodEnd || META.generatedAt)} · ` +
+                `${META.trades} trades du ${fmtDay(META.periodStart)} au ${fmtDay(META.periodEnd || META.generatedAt)} · ` +
+                `résultats simulés, pas une garantie de performance.`;
+        }
+        document.getElementById('funded-title').innerText =
+            `🛡️ Règles du compte financé (${STARTING_BALANCE.toLocaleString('fr-FR')} $)`;
+
+        // Helpers de détection des dates de trades
+        function getMaxTradeDate() {
+            if (typeof ALL_TRADES !== 'undefined' && ALL_TRADES.length > 0) {
+                return ALL_TRADES.reduce((max, t) => {
+                    const dt = (t.x || t.e || '').split(' ')[0];
+                    return dt > max ? dt : max;
+                }, DATA_START);
+            }
+            return new Date().toISOString().split('T')[0];
+        }
+
+        // Initialiser la date de fin sur le trade le plus récent disponible
+        const initialMaxDate = getMaxTradeDate();
+        endDateInput.value = initialMaxDate;
+        endDateInput.max = initialMaxDate;
+        startDateInput.value = DATA_START;
+        startDateInput.min = DATA_START;
+        endDateInput.min = DATA_START;
 
         // Toggle accordion helper
         function toggleAccordion(id) {
@@ -1090,17 +1164,19 @@
                 presetBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
 
+                const maxEnd = getMaxTradeDate();
                 const months = btn.getAttribute('data-months');
                 if (months) {
-                    const end = new Date("2026-05-15"); // Max historical end date
+                    const end = new Date(maxEnd);
                     const start = new Date(end);
-                    start.setMonth(start.getMonth() - parseInt(months));
+                    // "AAAA-MM-JJ" est lu en UTC : calcul en UTC (sinon décalage d'un jour au changement d'heure).
+                    start.setUTCMonth(start.getUTCMonth() - parseInt(months, 10));
                     
                     startDateInput.value = start.toISOString().split('T')[0];
                     endDateInput.value = end.toISOString().split('T')[0];
                 } else if (btn.getAttribute('data-preset') === 'full') {
-                    startDateInput.value = '2023-11-01';
-                    endDateInput.value = '2026-05-15';
+                    startDateInput.value = DATA_START;
+                    endDateInput.value = maxEnd;
                 }
                 runBacktest();
             });
@@ -1116,24 +1192,26 @@
             1: "Janvier", 2: "Février", 3: "Mars", 4: "Avril", 5: "Mai", 6: "Juin",
             7: "Juillet", 8: "Août", 9: "Septembre", 10: "Octobre", 11: "Novembre", 12: "Décembre"
         };
-        const dayNames = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
+        // index 0 = lundi ... 6 = dimanche (BTC 7 j/7) ; samedi/dimanche affichés seulement s'ils ont des trades
+        const dayNames = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+        const dayHasTrades = (stat, idx) => idx < 5 || (stat.wins + stat.losses + stat.be) > 0;
 
         // Core Backtest Engine
         function runBacktest() {
             const selectedStrategy = strategySelect.value;
-            const startDate = new Date(startDateInput.value + ' 00:00:00');
-            const endDate = new Date(endDateInput.value + ' 23:59:59');
+            const startDate = parseTs(startDateInput.value + ' 00:00:00');
+            const endDate = parseTs(endDateInput.value + ' 23:59:59');
 
             // 1. Filter trades
             let filteredTrades = ALL_TRADES.filter(t => {
-                const tDate = new Date(t.e);
+                const tDate = parseTs(t.e);
                 const isStratMatch = selectedStrategy === 'all' || t.s === selectedStrategy;
                 return isStratMatch && tDate >= startDate && tDate <= endDate;
             });
 
             // Sort chronologically by entry/exit time
-            const tradesSortedEntry = [...filteredTrades].sort((a, b) => new Date(a.e) - new Date(b.e));
-            const tradesSortedExit = [...filteredTrades].sort((a, b) => new Date(a.x) - new Date(b.x));
+            const tradesSortedEntry = [...filteredTrades].sort((a, b) => parseTs(a.e) - parseTs(b.e));
+            const tradesSortedExit = [...filteredTrades].sort((a, b) => parseTs(a.x) - parseTs(b.x));
 
             // 2. Core variables
             let equity = STARTING_BALANCE;
@@ -1154,6 +1232,8 @@
             let totalBE = 0;
             let grossProfit = 0;
             let grossLoss = 0;
+            let winPnl = 0;
+            let lossPnl = 0;
 
             let maxWinStreak = 0;
             let maxLossStreak = 0;
@@ -1167,34 +1247,31 @@
             const dailyEquityPoints = {};
             const monthlyData = {};
             
-            const dailyStats = [
-                { wins: 0, losses: 0, be: 0, pnl: 0 },
-                { wins: 0, losses: 0, be: 0, pnl: 0 },
-                { wins: 0, losses: 0, be: 0, pnl: 0 },
-                { wins: 0, losses: 0, be: 0, pnl: 0 },
-                { wins: 0, losses: 0, be: 0, pnl: 0 }
-            ];
+            const dailyStats = Array.from({ length: 7 }, () => ({ wins: 0, losses: 0, be: 0, pnl: 0 }));
 
             const hourlyStats = {};
             for (let h = 0; h < 24; h++) {
                 hourlyStats[h] = { wins: 0, losses: 0, be: 0, pnl: 0 };
             }
 
-            // Heatmap matrix tracker: [dayIndex 0..4][hour 0..23]
+            // Heatmap matrix tracker: [dayIndex 0..6][hour 0..23]
             const heatmapMatrix = [];
-            for (let d = 0; d < 5; d++) {
+            for (let d = 0; d < 7; d++) {
                 heatmapMatrix[d] = [];
                 for (let h = 0; h < 24; h++) {
                     heatmapMatrix[d][h] = { pnl: 0, count: 0, wins: 0, losses: 0, be: 0 };
                 }
             }
 
-            const stratStats = {
-                "nas100": { label: "SMC NAS100", asset: "US100", count: 0, wins: 0, losses: 0, be: 0, pnl: 0 },
-                "xauusd": { label: "SMC XAUUSD", asset: "XAUUSD", count: 0, wins: 0, losses: 0, be: 0, pnl: 0 },
-                "gold": { label: "GOLD Trend", asset: "XAUUSD", count: 0, wins: 0, losses: 0, be: 0, pnl: 0 },
-                "eurusd": { label: "EURUSD Trend", asset: "EURUSD", count: 0, wins: 0, losses: 0, be: 0, pnl: 0 }
-            };
+            // Libellés du registre (strategy_config.js) ; actifs par défaut si absent.
+            const ASSETS = { nas100: "US100", xauusd: "XAUUSD", gold: "XAUUSD", eurusd: "EURUSD", btc: "BTCUSD" };
+            const cfgStrats = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.strategies)
+                ? STRATEGY_CONFIG.strategies
+                : { gold: { label: "GOLD Trend" }, btc: { label: "BTC Trend" } };
+            const stratStats = {};
+            Object.keys(cfgStrats).forEach(key => {
+                stratStats[key] = { label: cfgStrats[key].label || key, asset: ASSETS[key] || '', count: 0, wins: 0, losses: 0, be: 0, pnl: 0 };
+            });
 
             // Loop through trades (Exit sequence)
             tradesSortedExit.forEach(t => {
@@ -1214,21 +1291,27 @@
                     balance: equity,
                     drawdownVal: ddVal,
                     drawdownPct: ddPct,
-                    date: new Date(t.x),
+                    date: parseTs(t.x),
                     label: `${t.s.toUpperCase()} ${t.d} (${pnl > 0 ? '+' : ''}${pnl}$)`
                 });
 
-                // Streak & Win/Loss computation
-                if (pnl > 0) {
+                // Facteur de profit : sur le signe du PnL (un BE à +2 $ reste un gain d'argent).
+                if (pnl > 0) grossProfit += pnl;
+                else if (pnl < 0) grossLoss += Math.abs(pnl);
+
+                // Win / Loss / BE : sur le résultat du trade, comme le rapport officiel
+                // (un BE à +2 $ n'est pas une victoire : sinon le win rate est gonflé).
+                const res = resultOf(t);
+                if (res === 'WIN') {
                     totalWins++;
-                    grossProfit += pnl;
+                    winPnl += pnl;
                     currWinStreak++;
                     currLossStreak = 0;
                     if (currWinStreak > maxWinStreak) maxWinStreak = currWinStreak;
                     if (pnl > biggestWin) biggestWin = pnl;
-                } else if (pnl < 0) {
+                } else if (res === 'LOSS') {
                     totalLosses++;
-                    grossLoss += Math.abs(pnl);
+                    lossPnl += Math.abs(pnl);
                     currLossStreak++;
                     currWinStreak = 0;
                     if (currLossStreak > maxLossStreak) maxLossStreak = currLossStreak;
@@ -1245,7 +1328,7 @@
                 dailyEquityPoints[dayStr].push(equity);
 
                 // Monthly grouping
-                const exitDateObj = new Date(t.x);
+                const exitDateObj = parseTs(t.x);
                 const mKey = `${exitDateObj.getFullYear()}-${String(exitDateObj.getMonth() + 1).padStart(2, '0')}`;
                 if (!monthlyData[mKey]) {
                     monthlyData[mKey] = { pnl: 0, count: 0, label: `${monthFrench[exitDateObj.getMonth() + 1]} ${exitDateObj.getFullYear()}` };
@@ -1254,40 +1337,39 @@
                 monthlyData[mKey].count++;
 
                 // Strategy breakdown grouping
-                if (stratStats[t.s]) {
-                    stratStats[t.s].count++;
-                    if (t.r === 'WIN') stratStats[t.s].wins++;
-                    else if (t.r === 'LOSS') stratStats[t.s].losses++;
-                    else if (t.r === 'BE') stratStats[t.s].be++;
-                    stratStats[t.s].pnl += pnl;
+                if (!stratStats[t.s]) {
+                    stratStats[t.s] = { label: t.s.toUpperCase(), asset: ASSETS[t.s] || '', count: 0, wins: 0, losses: 0, be: 0, pnl: 0 };
                 }
+                stratStats[t.s].count++;
+                if (res === 'WIN') stratStats[t.s].wins++;
+                else if (res === 'LOSS') stratStats[t.s].losses++;
+                else stratStats[t.s].be++;
+                stratStats[t.s].pnl += pnl;
             });
 
-            // Loop through trades (Entry sequence for Day/Hour/Heatmap)
+            // Loop through trades (Entry sequence for Day/Hour/Heatmap), samedi/dimanche inclus
             tradesSortedEntry.forEach(t => {
-                const entryDateObj = new Date(t.e);
-                const weekday = entryDateObj.getDay(); // 0 Sunday, 1 Monday, etc.
+                const entryDateObj = parseTs(t.e);
+                const idx = (entryDateObj.getDay() + 6) % 7; // 0 = lundi ... 6 = dimanche
                 const hour = entryDateObj.getHours();
+                const res = resultOf(t);
 
-                if (weekday !== 0 && weekday !== 6) {
-                    const idx = weekday - 1;
-                    if (t.r === 'WIN') dailyStats[idx].wins++;
-                    else if (t.r === 'LOSS') dailyStats[idx].losses++;
-                    else if (t.r === 'BE') dailyStats[idx].be++;
-                    dailyStats[idx].pnl += t.p;
+                if (res === 'WIN') dailyStats[idx].wins++;
+                else if (res === 'LOSS') dailyStats[idx].losses++;
+                else dailyStats[idx].be++;
+                dailyStats[idx].pnl += t.p;
 
-                    // Fill Heatmap Matrix
-                    const cell = heatmapMatrix[idx][hour];
-                    cell.pnl += t.p;
-                    cell.count++;
-                    if (t.r === 'WIN') cell.wins++;
-                    else if (t.r === 'LOSS') cell.losses++;
-                    else if (t.r === 'BE') cell.be++;
-                }
+                // Fill Heatmap Matrix
+                const cell = heatmapMatrix[idx][hour];
+                cell.pnl += t.p;
+                cell.count++;
+                if (res === 'WIN') cell.wins++;
+                else if (res === 'LOSS') cell.losses++;
+                else cell.be++;
 
-                if (t.r === 'WIN') hourlyStats[hour].wins++;
-                else if (t.r === 'LOSS') hourlyStats[hour].losses++;
-                else if (t.r === 'BE') hourlyStats[hour].be++;
+                if (res === 'WIN') hourlyStats[hour].wins++;
+                else if (res === 'LOSS') hourlyStats[hour].losses++;
+                else hourlyStats[hour].be++;
                 hourlyStats[hour].pnl += t.p;
             });
 
@@ -1302,107 +1384,53 @@
 
             let fundedSuccess = false;
 
-            // Phase 1 Objectif +10% ($11,000)
-            let currentChallengeBal = STARTING_BALANCE;
-            for (let i = 0; i < tradesSortedExit.length; i++) {
-                const t = tradesSortedExit[i];
-                currentChallengeBal += t.p;
-                if (!phase1Passed && currentChallengeBal >= STARTING_BALANCE * 1.10) {
-                    phase1Passed = true;
-                    phase1Date = new Date(t.x);
-                    
-                    // Count weekdays to pass
-                    let d = new Date(startDate);
-                    let count = 0;
-                    while (d <= phase1Date) {
-                        const day = d.getDay();
-                        if (day !== 0 && day !== 6) count++;
-                        d.setDate(d.getDate() + 1);
-                    }
-                    phase1Days = count;
-                    break;
+            // Règles compte financé (réalisé, ordre de clôture) : perte du jour depuis
+            // max(ouverture, pic du jour) et plancher suiveur = pic - X % du capital,
+            // verrouillé au capital initial (même définition que le moteur Python).
+            const dailyLimit = STARTING_BALANCE * ACCOUNT.dailyLossPct / 100;
+            const trailLimit = STARTING_BALANCE * ACCOUNT.trailingMaxLossPct / 100;
+            let fBal = STARTING_BALANCE, fPeak = STARTING_BALANCE, fDay = null, fDayOpen = STARTING_BALANCE, fDayPeak = STARTING_BALANCE;
+            let worstDaily = 0, worstTrail = 0, breach = null;
+            for (const t of tradesSortedExit) {
+                const day = (t.x || '').split(' ')[0];
+                if (day !== fDay) { fDay = day; fDayOpen = fBal; fDayPeak = fBal; }
+                fBal += t.p;
+                fDayPeak = Math.max(fDayPeak, fBal);
+                fPeak = Math.max(fPeak, fBal);
+                const dLoss = Math.max(0, Math.max(fDayOpen, fDayPeak) - fBal);
+                const floor = Math.min(STARTING_BALANCE, fPeak - trailLimit);
+                const used = Math.max(0, floor + trailLimit - fBal);
+                worstDaily = Math.max(worstDaily, dLoss);
+                worstTrail = Math.max(worstTrail, used);
+                if (!breach && (dLoss >= dailyLimit || fBal < floor)) {
+                    breach = { date: parseTs(t.x), rule: dLoss >= dailyLimit ? 'journalière' : 'suiveuse' };
                 }
             }
-
-            // Phase 2 Objectif +5% ($10,500)
-            if (phase1Passed) {
-                currentChallengeBal = STARTING_BALANCE;
-                const p2Trades = tradesSortedExit.filter(t => new Date(t.x) > phase1Date);
-                for (let i = 0; i < p2Trades.length; i++) {
-                    const t = p2Trades[i];
-                    currentChallengeBal += t.p;
-                    if (!phase2Passed && currentChallengeBal >= STARTING_BALANCE * 1.05) {
-                        phase2Passed = true;
-                        phase2Date = new Date(t.x);
-
-                        // Count weekdays to pass
-                        let d = new Date(phase1Date);
-                        let count = 0;
-                        while (d <= phase2Date) {
-                            const day = d.getDay();
-                            if (day !== 0 && day !== 6) count++;
-                            d.setDate(d.getDate() + 1);
-                        }
-                        phase2Days = count;
-                        fundedSuccess = true;
-                        break;
-                    }
-                }
-            }
-
-            // Update Challenge Badges
-            const p1Badge = document.getElementById('badge-p1');
-            const p1Card = document.getElementById('challenge-phase1');
-            if (phase1Passed) {
-                p1Card.className = 'challenge-badge success';
-                p1Badge.innerHTML = `🟢 <strong>RÉUSSI</strong> en ${phase1Days}j ouvrés (${phase1Date.toLocaleDateString('fr-FR')})`;
-            } else {
-                p1Card.className = 'challenge-badge pending';
-                p1Badge.innerHTML = `⚠️ <strong>EN COURS</strong> (${Math.max(0, Math.round(((currentChallengeBal - STARTING_BALANCE) / 1000) * 100))}% atteints)`;
-            }
-
-            const p2Badge = document.getElementById('badge-p2');
-            const p2Card = document.getElementById('challenge-phase2');
-            if (phase2Passed) {
-                p2Card.className = 'challenge-badge success';
-                p2Badge.innerHTML = `🟢 <strong>RÉUSSI</strong> en ${phase2Days}j ouvrés (${phase2Date.toLocaleDateString('fr-FR')})`;
-            } else if (phase1Passed) {
-                p2Card.className = 'challenge-badge pending';
-                p2Badge.innerHTML = `⚠️ <strong>EN COURS</strong> (${Math.max(0, Math.round(((currentChallengeBal - STARTING_BALANCE) / 500) * 100))}% atteints)`;
-            } else {
-                p2Card.className = 'challenge-badge';
-                p2Badge.innerHTML = `⏳ Non entamé`;
-            }
-
+            const pctTxt = v => `${(v / STARTING_BALANCE * 100).toFixed(2)} %`;
+            document.getElementById('label-daily-limit').innerText = `(${ACCOUNT.dailyLossPct} %)`;
+            document.getElementById('label-trailing-limit').innerText = `(${ACCOUNT.trailingMaxLossPct} %)`;
+            const ruleBadge = (cardId, badgeId, worst, limit) => {
+                const ratio = worst / limit;
+                document.getElementById(cardId).className = 'challenge-badge ' + (ratio >= 1 ? '' : ratio >= 0.8 ? 'pending' : 'success');
+                document.getElementById(badgeId).innerHTML =
+                    `${ratio >= 1 ? '🔴' : ratio >= 0.8 ? '⚠️' : '🟢'} pire : <strong>${pctTxt(worst)}</strong> / ${pctTxt(limit)}`;
+            };
+            ruleBadge('challenge-phase1', 'badge-p1', worstDaily, dailyLimit);
+            ruleBadge('challenge-phase2', 'badge-p2', worstTrail, trailLimit);
             const fundedBadge = document.getElementById('badge-funded');
             const fundedCard = document.getElementById('challenge-funded');
-            if (fundedSuccess) {
-                fundedCard.className = 'challenge-badge success';
-                fundedBadge.innerHTML = `🟢 <strong>FINANCÉ CONQUIS !</strong>`;
-            } else {
+            if (breach) {
                 fundedCard.className = 'challenge-badge';
-                fundedBadge.innerHTML = `⏳ Non disponible`;
+                fundedBadge.innerHTML = `🔴 <strong>PERDU</strong> le ${breach.date.toLocaleDateString('fr-FR')} (limite ${breach.rule})`;
+            } else {
+                fundedCard.className = 'challenge-badge success';
+                fundedBadge.innerHTML = `🟢 <strong>RESPECTÉ</strong> sur toute la période`;
             }
 
-            // Calculate Max Daily Drawdown
-            let maxDailyDDVal = 0;
-            let maxDailyDDPct = 0;
-            let prevDayClose = STARTING_BALANCE;
-
-            const sortedDays = Object.keys(dailyEquityPoints).sort();
-            sortedDays.forEach(dayStr => {
-                const points = dailyEquityPoints[dayStr];
-                const dayPeak = Math.max(prevDayClose, ...points);
-                const dayLow = Math.min(...points);
-                const dayDDVal = dayPeak - dayLow;
-                const dayDDPct = (dayDDVal / dayPeak) * 100;
-
-                if (dayDDVal > maxDailyDDVal) {
-                    maxDailyDDVal = dayDDVal;
-                    maxDailyDDPct = dayDDPct;
-                }
-                prevDayClose = points[points.length - 1];
-            });
+            // Perte journalière max = même mesure que la règle du compte (ordre de clôture,
+            // depuis max(ouverture, pic du jour)), en % du capital contractuel.
+            const maxDailyDDVal = worstDaily;
+            const maxDailyDDPct = worstDaily / STARTING_BALANCE * 100;
 
             // Final core stats
             const netProfit = equity - STARTING_BALANCE;
@@ -1410,8 +1438,8 @@
             const winRate = (totalWins + totalLosses) > 0 ? (totalWins / (totalWins + totalLosses)) * 100 : 0;
             const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? Infinity : 0);
             const totalTrades = filteredTrades.length;
-            const avgWin = totalWins > 0 ? grossProfit / totalWins : 0;
-            const avgLoss = totalLosses > 0 ? grossLoss / totalLosses : 0;
+            const avgWin = totalWins > 0 ? winPnl / totalWins : 0;
+            const avgLoss = totalLosses > 0 ? lossPnl / totalLosses : 0;
             const rrRatio = avgLoss > 0 ? avgWin / avgLoss : 0;
             const recoveryFactor = maxDDVal > 0 ? netProfit / maxDDVal : 0;
             const expectancy = totalTrades > 0 ? netProfit / totalTrades : 0;
@@ -1479,8 +1507,11 @@
             // 4. Render Strategy Cards Grid
             const tableStrategyBody = document.getElementById('table-strategy-body');
             tableStrategyBody.innerHTML = '';
+            const activeKeys = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.activeStrategyKeys) || [];
             Object.keys(stratStats).forEach(sKey => {
                 const s = stratStats[sKey];
+                // Stratégies archivées sans trade sur la période : pas de carte vide à 0 $.
+                if (s.count === 0 && !activeKeys.includes(sKey)) return;
                 const sWinRate = (s.wins + s.losses) > 0 ? (s.wins / (s.wins + s.losses)) * 100 : 0;
                 
                 const card = document.createElement('div');
@@ -1522,6 +1553,7 @@
             const tableWeekdayBody = document.getElementById('table-weekday-body');
             tableWeekdayBody.innerHTML = '';
             dailyStats.forEach((dayStat, idx) => {
+                if (!dayHasTrades(dayStat, idx)) return;
                 const dayWinRate = (dayStat.wins + dayStat.losses) > 0 ? (dayStat.wins / (dayStat.wins + dayStat.losses)) * 100 : 0;
                 
                 const row = document.createElement('div');
@@ -1577,7 +1609,7 @@
             // 7. Overlaps & Collisions calculations
             const collisionsByHour = {};
             tradesSortedEntry.forEach(t => {
-                const d = new Date(t.e);
+                const d = parseTs(t.e);
                 const dayStr = t.e.split(' ')[0];
                 const hour = d.getHours();
                 const key = `${dayStr} à ${String(hour).padStart(2, '0')}h`;
@@ -1588,7 +1620,7 @@
             const hourlyCollisions = [];
             Object.keys(collisionsByHour).forEach(key => {
                 const tList = collisionsByHour[key];
-                const strats = new Set(tList.map(t => t.s.toUpperCase()));
+                const strats = new Set(tList.map(t => t.s));
                 if (strats.size >= 2) {
                     const combinedPnl = tList.reduce((sum, t) => sum + t.p, 0);
                     hourlyCollisions.push({
@@ -1603,6 +1635,12 @@
             // Sort chronologically
             hourlyCollisions.sort((a, b) => a.time.localeCompare(b.time));
 
+            // Risque cumulé = somme des risques par trade des stratégies en même temps
+            // (avant : BTC retombait sur 0,5 % par défaut et le total affichait 0,7 % au lieu de 0,5 %).
+            const cfgAll = (typeof STRATEGY_CONFIG !== 'undefined') ? STRATEGY_CONFIG : null;
+            const riskMap = cfgAll ? cfgAll.riskByStrategyKey : {};
+            const labelOf = (key) => (cfgAll && cfgAll.strategies[key] && cfgAll.strategies[key].label) || key.toUpperCase();
+            const estimateRisk = (keys) => keys.reduce((sum, key) => sum + (riskMap[key] || 0), 0);
             document.getElementById('stat-collision-count').innerText = `${hourlyCollisions.length} collisions`;
 
             let bestColl = null;
@@ -1611,8 +1649,10 @@
                 bestColl = hourlyCollisions.reduce((max, c) => c.pnl > max.pnl ? c : max, hourlyCollisions[0]);
                 worstColl = hourlyCollisions.reduce((min, c) => c.pnl < min.pnl ? c : min, hourlyCollisions[0]);
                 
-                document.getElementById('stat-collision-best').innerHTML = `${bestColl.time}<br>🌐 [${bestColl.strategies.join(', ')}]<br><strong>🟢 +${bestColl.pnl.toFixed(2)} $</strong>`;
-                document.getElementById('stat-collision-worst').innerHTML = `${worstColl.time}<br>🌐 [${worstColl.strategies.join(', ')}]<br><strong>🔴 ${worstColl.pnl.toFixed(2)} $</strong>`;
+                // Signe et pastille selon le résultat réel (avant : "+-12.00 $" si la meilleure collision perdait).
+                const collPnl = (v) => `${v >= 0 ? '🟢 +' : '🔴 '}${v.toFixed(2)} $`;
+                document.getElementById('stat-collision-best').innerHTML = `${bestColl.time}<br>🌐 [${bestColl.strategies.map(labelOf).join(', ')}]<br><strong>${collPnl(bestColl.pnl)}</strong>`;
+                document.getElementById('stat-collision-worst').innerHTML = `${worstColl.time}<br>🌐 [${worstColl.strategies.map(labelOf).join(', ')}]<br><strong>${collPnl(worstColl.pnl)}</strong>`;
             } else {
                 document.getElementById('stat-collision-best').innerText = 'Aucune';
                 document.getElementById('stat-collision-worst').innerText = 'Aucune';
@@ -1621,25 +1661,16 @@
             // Render Collisions Table
             const tableCollisionBody = document.getElementById('table-collision-body');
             tableCollisionBody.innerHTML = '';
-            const riskMap = (typeof STRATEGY_CONFIG !== 'undefined') ? STRATEGY_CONFIG.riskByStrategyKey : { nas100: 0.5, xauusd: 0.5, gold: 1, eurusd: 1 };
-            const estimateRisk = (labels) => labels.reduce((sum, label) => {
-                const u = String(label).toUpperCase();
-                if (u.includes('NAS')) return sum + (riskMap.nas100 || 0.5);
-                if (u.includes('XAU') || u.includes('SMC')) return sum + (riskMap.xauusd || 0.5);
-                if (u.includes('GOLD')) return sum + (riskMap.gold || 1);
-                if (u.includes('EUR')) return sum + (riskMap.eurusd || 1);
-                return sum + 0.5;
-            }, 0);
 
             hourlyCollisions.slice().reverse().forEach(coll => {
                 const tr = document.createElement('tr');
                 const estRisk = estimateRisk(coll.strategies);
-                const hasGoldPair = coll.strategies.some(s => /GOLD|XAU/i.test(s)) && coll.strategies.length >= 2;
+                const hasGoldPair = coll.strategies.includes('gold') && coll.strategies.includes('xauusd');
                 tr.innerHTML = `
                     <td class="text-bold">${coll.time}</td>
                     <td>${coll.numTrades}</td>
-                    <td class="text-secondary">${coll.strategies.join(', ')}${hasGoldPair ? ' <span style="opacity:0.7">(or)</span>' : ''}</td>
-                    <td>${estRisk.toFixed(1)}%</td>
+                    <td class="text-secondary">${coll.strategies.map(labelOf).join(', ')}${hasGoldPair ? ' <span style="opacity:0.7">(or)</span>' : ''}</td>
+                    <td>${estRisk.toFixed(2)} %</td>
                     <td class="text-bold ${coll.pnl >= 0 ? 'text-green' : 'text-red'}">${coll.pnl >= 0 ? '+' : ''}${coll.pnl.toFixed(2)} $</td>
                 `;
                 tableCollisionBody.appendChild(tr);
@@ -1667,7 +1698,7 @@
 
             // Find max absolute pnl in the matrix to calibrate color alpha scales
             let maxAbsPnl = 0.01;
-            for (let d = 0; d < 5; d++) {
+            for (let d = 0; d < matrix.length; d++) {
                 for (let h = 0; h < 24; h++) {
                     const absPnl = Math.abs(matrix[d][h].pnl);
                     if (absPnl > maxAbsPnl) maxAbsPnl = absPnl;
@@ -1682,8 +1713,9 @@
                 headerHours.appendChild(col);
             }
 
-            // Generate weekday rows
-            for (let d = 0; d < 5; d++) {
+            // Generate weekday rows (samedi/dimanche seulement s'ils ont des trades)
+            for (let d = 0; d < matrix.length; d++) {
+                if (d >= 5 && !matrix[d].some(c => c.count > 0)) continue;
                 const row = document.createElement('div');
                 row.className = 'heatmap-row';
 
@@ -1767,8 +1799,10 @@
             const maxBal = Math.max(...balances) * 1.01;
             const range = maxBal - minBal;
 
+            // Un seul point (aucun trade sur la période) : évite 0/0 = NaN dans les attributs SVG.
+            const xDen = Math.max(1, points.length - 1);
             const chartPoints = points.map((p, idx) => {
-                const x = (idx / (points.length - 1)) * width;
+                const x = (idx / xDen) * width;
                 const y = height - ((p.balance - minBal) / range) * height;
                 return { x, y, data: p };
             });
@@ -1798,7 +1832,7 @@
             defs.appendChild(linearGrad);
             svg.appendChild(defs);
 
-            // Draw grid baseline for initial capital ($10,000)
+            // Ligne de référence : capital initial du compte
             if (minBal < STARTING_BALANCE && maxBal > STARTING_BALANCE) {
                 const baselineY = height - ((STARTING_BALANCE - minBal) / range) * height;
                 const baseline = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -1842,7 +1876,7 @@
             const maxDdVal = Math.max(...dds, 0.1); // Avoid division by 0
 
             const ddPoints = points.map((p, idx) => {
-                const x = (idx / (points.length - 1)) * width;
+                const x = (idx / xDen) * width;
                 // Drawdown drawn downwards starting from top (0% dd) to bottom (max dd%)
                 const y = (p.drawdownPct / maxDdVal) * (ddHeight - 10) + 2; 
                 return { x, y, data: p };
@@ -1903,7 +1937,7 @@
             ddScaleText.setAttribute('fill', 'var(--accent-red)');
             ddScaleText.setAttribute('font-size', '8px');
             ddScaleText.setAttribute('font-weight', '600');
-            ddScaleText.innerText = `Drawdown Max : -${maxDdVal.toFixed(1)}%`;
+            ddScaleText.textContent = `Drawdown Max : -${maxDdVal.toFixed(1)}%`;
             drawdownSvg.appendChild(ddScaleText);
 
             // -------------------------------------------------------------
