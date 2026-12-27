@@ -13,7 +13,11 @@
     }
 
     function init() {
+        // Montants du compte après « # » (jamais envoyés au site) ; anciens boutons : après « ? ».
         const params = new URLSearchParams(window.location.search);
+        new URLSearchParams(window.location.hash.slice(1)).forEach((value, key) => {
+            if (key !== 'end' && !key.startsWith('tgWebApp')) params.set(key, value);
+        });
         const cfg = typeof STRATEGY_CONFIG !== 'undefined' ? STRATEGY_CONFIG : null;
         // Valeurs par défaut = contrat du compte (strategy_config.js), jamais un 10k codé en dur.
         const acct = (cfg && cfg.account) || { capital: 5000, dailyLossPct: 3, trailingMaxLossPct: 5 };
@@ -107,7 +111,8 @@
             let percent = 0;
             let label = '';
             if (profitTarget > 0 && pnl >= 0) {
-                percent = (pnl / profitTarget) * 100;
+                // L'objectif se compte depuis le départ du compte, pas sur la seule journée.
+                percent = (Math.max(0, equity - tier) / profitTarget) * 100;
                 label = Math.round(percent) + ' % de l\u2019objectif';
             } else if (pnl < 0 && dailyLimit > 0) {
                 percent = (Math.abs(pnl) / dailyLimit) * 100;
@@ -271,14 +276,14 @@
         if (navBacktest) {
             navBacktest.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'backtest.html' + window.location.search;
+                window.location.href = 'backtest.html' + window.location.search + window.location.hash;
             });
         }
         const navAnalytics = _el('nav-analytics');
         if (navAnalytics) {
             navAnalytics.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'analytics.html' + window.location.search;
+                window.location.href = 'analytics.html' + window.location.search + window.location.hash;
             });
         }
 

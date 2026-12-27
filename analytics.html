@@ -429,8 +429,8 @@
     </div>
 
     <!-- Data scripts -->
-    <script src="strategy_config.js?v=20261224045106"></script>
-    <script src="trades_data.js?v=20261224045106"></script>
+    <script src="strategy_config.js?v=20261227062515"></script>
+    <script src="trades_data.js?v=20261227062515"></script>
 
     <script>
         const STARTING_BALANCE = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
@@ -487,14 +487,14 @@
         if (navLive) {
             navLive.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'index.html' + window.location.search;
+                window.location.href = 'index.html' + window.location.search + window.location.hash;
             });
         }
         const navBacktest = document.getElementById('nav-backtest');
         if (navBacktest) {
             navBacktest.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'backtest.html' + window.location.search;
+                window.location.href = 'backtest.html' + window.location.search + window.location.hash;
             });
         }
 

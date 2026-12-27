@@ -4330,7 +4330,7 @@ const ALL_TRADES = [
   }
 ];
 const TRADES_META = {
-  "generatedAt": "2026-12-23 15:12",
+  "generatedAt": "2026-12-25 18:12",
   "periodStart": "2023-11-09 13:00:00",
   "periodEnd": "2026-12-23 15:12:00",
   "strategies": [
@@ -4339,5 +4339,8 @@ const TRADES_META = {
   ],
   "trades": 541,
   "netPnl": 1610.04,
-  "source": "reports/portfolio_backtest_manifest.json"
+  "source": "reports/portfolio_backtest_manifest.json",
+  "riskPct": [
+    0.15
+  ]
 };

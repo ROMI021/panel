@@ -12,8 +12,8 @@
     <!-- Telegram WebApp JS SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Data Source -->
-    <script src="strategy_config.js?v=20261224045106"></script>
-    <script src="trades_data.js?v=20261224045106"></script>
+    <script src="strategy_config.js?v=20261227062515"></script>
+    <script src="trades_data.js?v=20261227062515"></script>
     <style>
         :root {
             --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -840,13 +840,13 @@
 
     <!-- Prop Firm Challenge Status -->
     <div class="glass-card">
-        <label class="form-label" id="funded-title">🛡️ Règles du compte financé</label>
+        <label class="form-label" id="funded-title">🛡️ Règles du compte</label>
         <div id="challenge-phase1" class="challenge-badge">
             <span>📅 <strong>Perte journalière max</strong> <span id="label-daily-limit"></span></span>
             <span id="badge-p1">-</span>
         </div>
         <div id="challenge-phase2" class="challenge-badge">
-            <span>📉 <strong>Perte max suiveuse</strong> <span id="label-trailing-limit"></span></span>
+            <span>📉 <strong id="label-total-name">Perte max</strong> <span id="label-trailing-limit"></span></span>
             <span id="badge-p2">-</span>
         </div>
         <div id="challenge-funded" class="challenge-badge">
@@ -1054,6 +1054,7 @@
         </div>
     </div>
 
+    <p class="data-note" id="settings-warning" style="text-align:center;color:var(--accent-gold);" hidden></p>
     <p class="data-note" id="data-provenance" style="text-align:center;"></p>
 
     <!-- Bottom Actions -->
@@ -1066,7 +1067,7 @@
     <script>
         // Contrat unique généré depuis core/master_config.py (ops/generate_webapp_config.py)
         const ACCOUNT = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
-            ? STRATEGY_CONFIG.account : { capital: 5000, dailyLossPct: 3, trailingMaxLossPct: 5 };
+            ? STRATEGY_CONFIG.account : { capital: 5000, dailyLossPct: 3, trailingMaxLossPct: 5, trailing: true };
         const STARTING_BALANCE = ACCOUNT.capital;
         // Période et provenance du dernier rapport portefeuille (ops/generate_webapp_data.py)
         const META = (typeof TRADES_META !== 'undefined') ? TRADES_META : null;
@@ -1093,17 +1094,17 @@
         // Navigation parameters forwarding
         document.getElementById('btn-back-live').addEventListener('click', (e) => {
             e.preventDefault();
-            window.location.href = 'index.html' + window.location.search;
+            window.location.href = 'index.html' + window.location.search + window.location.hash;
         });
         document.getElementById('nav-live').addEventListener('click', (e) => {
             e.preventDefault();
-            window.location.href = 'index.html' + window.location.search;
+            window.location.href = 'index.html' + window.location.search + window.location.hash;
         });
         const navAnalytics = document.getElementById('nav-analytics');
         if (navAnalytics) {
             navAnalytics.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'analytics.html' + window.location.search;
+                window.location.href = 'analytics.html' + window.location.search + window.location.hash;
             });
         }
 
@@ -1123,10 +1124,25 @@
             document.getElementById('data-provenance').innerText =
                 `Données : rapport portefeuille du ${fmtDay(META.periodEnd || META.generatedAt)} · ` +
                 `${META.trades} trades du ${fmtDay(META.periodStart)} au ${fmtDay(META.periodEnd || META.generatedAt)} · ` +
+                (META.riskPct ? `simulés à ${META.riskPct.map(r => r.toLocaleString('fr-FR')).join(' / ')} % de risque par trade, ${META.rules ? `règles ${META.rules}` : "règles d'un compte instantané"} · ` : '') +
                 `résultats simulés, pas une garantie de performance.`;
+            // Les robots peuvent tourner avec un autre risque que celui de ce calcul : on le dit.
+            const pct = (r) => `${Number(r).toLocaleString('fr-FR')} %`;
+            const robotRisk = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.riskByStrategyKey) || {};
+            const simulated = META.riskByKey || Object.fromEntries(
+                (META.riskPct && META.riskPct.length === 1 ? META.strategies : []).map(k => [k, META.riskPct[0]]));
+            const gaps = Object.keys(simulated).filter(k => robotRisk[k] !== undefined && robotRisk[k] !== simulated[k])
+                .map(k => `${((STRATEGY_CONFIG.strategies || {})[k] || {}).label || k} ${pct(simulated[k])} ici, ${pct(robotRisk[k])} pour le robot`);
+            if (META.capital && META.capital !== STARTING_BALANCE) {
+                gaps.push(`compte de ${META.capital.toLocaleString('fr-FR')} $ ici, ${STARTING_BALANCE.toLocaleString('fr-FR')} $ réglés`);
+            }
+            const warning = document.getElementById('settings-warning');
+            warning.hidden = gaps.length === 0;
+            warning.innerText = `⚠️ Ces chiffres ne sont pas ceux des robots actuels : ${gaps.join(' · ')}.`;
         }
         document.getElementById('funded-title').innerText =
-            `🛡️ Règles du compte financé (${STARTING_BALANCE.toLocaleString('fr-FR')} $)`;
+            `🛡️ Règles du compte : ${ACCOUNT.phase || 'compte financé'} (${STARTING_BALANCE.toLocaleString('fr-FR')} $)`;
+        document.getElementById('label-total-name').innerText = ACCOUNT.trailing ? 'Perte max suiveuse' : 'Perte max totale';
 
         // Helpers de détection des dates de trades
         function getMaxTradeDate() {
@@ -1384,9 +1400,9 @@
 
             let fundedSuccess = false;
 
-            // Règles compte financé (réalisé, ordre de clôture) : perte du jour depuis
-            // max(ouverture, pic du jour) et plancher suiveur = pic - X % du capital,
-            // verrouillé au capital initial (même définition que le moteur Python).
+            // Règles du compte (réalisé, ordre de clôture) : perte du jour depuis max(ouverture,
+            // pic du jour) ; plancher suiveur = pic - X % du capital, verrouillé au capital
+            // initial, ou plancher fixe = capital - X % pour un challenge.
             const dailyLimit = STARTING_BALANCE * ACCOUNT.dailyLossPct / 100;
             const trailLimit = STARTING_BALANCE * ACCOUNT.trailingMaxLossPct / 100;
             let fBal = STARTING_BALANCE, fPeak = STARTING_BALANCE, fDay = null, fDayOpen = STARTING_BALANCE, fDayPeak = STARTING_BALANCE;
@@ -1398,12 +1414,12 @@
                 fDayPeak = Math.max(fDayPeak, fBal);
                 fPeak = Math.max(fPeak, fBal);
                 const dLoss = Math.max(0, Math.max(fDayOpen, fDayPeak) - fBal);
-                const floor = Math.min(STARTING_BALANCE, fPeak - trailLimit);
+                const floor = ACCOUNT.trailing ? Math.min(STARTING_BALANCE, fPeak - trailLimit) : STARTING_BALANCE - trailLimit;
                 const used = Math.max(0, floor + trailLimit - fBal);
                 worstDaily = Math.max(worstDaily, dLoss);
                 worstTrail = Math.max(worstTrail, used);
                 if (!breach && (dLoss >= dailyLimit || fBal < floor)) {
-                    breach = { date: parseTs(t.x), rule: dLoss >= dailyLimit ? 'journalière' : 'suiveuse' };
+                    breach = { date: parseTs(t.x), rule: dLoss >= dailyLimit ? 'journalière' : 'totale' };
                 }
             }
             const pctTxt = v => `${(v / STARTING_BALANCE * 100).toFixed(2)} %`;

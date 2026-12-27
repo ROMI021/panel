@@ -2,9 +2,12 @@
 const STRATEGY_CONFIG = {
   "account": {
     "capital": 5000.0,
-    "profile": "funded_zero",
+    "profile": "standard_challenge",
     "dailyLossPct": 3.0,
-    "trailingMaxLossPct": 5.0
+    "trailing": false,
+    "phase": "phase 1",
+    "targetUsd": 500.0,
+    "trailingMaxLossPct": 10.0
   },
   "activeStrategyKeys": [
     "gold",
@@ -26,8 +29,8 @@ const STRATEGY_CONFIG = {
     "nas100": 0.25,
     "xauusd": 0.3,
     "eurusd": 0.15,
-    "gold": 0.15,
-    "btc": 0.15
+    "gold": 0.5,
+    "btc": 0.5
   },
   "strategies": {
     "nas100": {
@@ -104,7 +107,7 @@ const STRATEGY_CONFIG = {
     "gold": {
       "label": "GOLD Trend",
       "icon": "🏆",
-      "riskPercent": 0.15,
+      "riskPercent": 0.5,
       "allowedHours": [
         1,
         3,
@@ -124,7 +127,7 @@ const STRATEGY_CONFIG = {
     "btc": {
       "label": "BTC Trend",
       "icon": "⚡",
-      "riskPercent": 0.15,
+      "riskPercent": 0.5,
       "allowedHours": [
         0,
         1,
