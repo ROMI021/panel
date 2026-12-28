@@ -68,7 +68,7 @@
             note.innerText = hasLiveData ? [kind, when].filter(Boolean).join(' · ')
                 : 'MT5 n’a pas répondu : montants indisponibles.';
             if (hasLiveData && ageMin !== null && ageMin > 15) {
-                note.innerText += ' — anciens. Envoie /menu au bot pour les actualiser.';
+                note.innerText += ' — anciens. Envoie /start au bot pour les actualiser.';
                 note.style.color = 'var(--accent-gold)';
             }
         }
@@ -115,8 +115,10 @@
                 percent = (Math.max(0, equity - tier) / profitTarget) * 100;
                 label = Math.round(percent) + ' % de l\u2019objectif';
             } else if (pnl < 0 && dailyLimit > 0) {
-                percent = (Math.abs(pnl) / dailyLimit) * 100;
-                label = Math.round(percent) + ' % de la limite jour';
+                // Les robots ferment tout avant la limite du contrat : c'est leur arrêt qui compte.
+                const dayStop = num('kill_day', 0) || dailyLimit;
+                percent = (Math.abs(pnl) / dayStop) * 100;
+                label = Math.round(percent) + ' % de l\u2019arrêt du jour (' + money(dayStop) + ')';
                 circle.setAttribute('stroke', percent >= 80 ? 'var(--accent-red)' : 'var(--accent-gold)');
             } else if (dailyLimit > 0) {
                 label = 'Limite jour ' + money(dailyLimit);
@@ -239,8 +241,9 @@
             { id: 'nas100', active: procActive(nas) },
             { id: 'xauusd', active: procActive(xau) },
             { id: 'eurusd', active: procActive(eur) },
-            { id: 'gold', active: procActive(gld) },
-            { id: 'btc', active: procActive(btc) },
+            // Réglage voulu, et non processus en cours : il change dès qu'on appuie sur « Appliquer ».
+            { id: 'gold', active: procActive(params.get('gold_on') || gld) },
+            { id: 'btc', active: procActive(params.get('btc_on') || btc) },
         ];
         bots.forEach((bot) => {
             const toggle = _el('toggle-' + bot.id);
@@ -307,7 +310,7 @@
                     }
                 });
                 if (!changed) {
-                    alert('Aucun changement à appliquer.');
+                    alert('Aucun changement à appliquer. Si l\u2019état affiché est ancien, envoie /start au bot puis rouvre le panel.');
                     return;
                 }
                 try {

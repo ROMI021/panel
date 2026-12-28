@@ -12,8 +12,8 @@
     <!-- Telegram WebApp JS SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Data Source -->
-    <script src="strategy_config.js?v=20261227064407"></script>
-    <script src="trades_data.js?v=20261227064407"></script>
+    <script src="strategy_config.js?v=20261228024912"></script>
+    <script src="trades_data.js?v=20261228024912"></script>
     <style>
         :root {
             --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -975,15 +975,15 @@
     <!-- 5. Collision & Chevauchement Accordion -->
     <div class="accordion">
         <div class="accordion-header" onclick="toggleAccordion('collision')">
-            <span>⚔️ Chevauchements & Collisions d'Ordres</span>
+            <span>⚔️ Chevauchements de trades</span>
             <i class="fa-solid fa-chevron-down" id="arrow-collision"></i>
         </div>
         <div class="accordion-content" id="content-collision">
             <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.4;">
-                Heures en <strong>heure serveur MT5</strong>. Une collision = au moins deux stratégies ouvertes dans la même heure ; le risque affiché est la somme de leurs risques par trade.
+                Heures en <strong>heure serveur MT5</strong>. Un chevauchement = deux trades de stratégies différentes ouverts en même temps ; le risque affiché est la somme de leurs risques par trade, le résultat celui des deux trades.
             </p>
             <div class="accordion-row">
-                <span>Nombre de Collisions Détectées</span>
+                <span>Trades ouverts en même temps</span>
                 <span id="stat-collision-count" style="color: var(--accent-gold); font-size: 13px;">-</span>
             </div>
             <div class="accordion-row">
@@ -999,7 +999,7 @@
                 <thead>
                     <tr>
                         <th>Date & Heure</th>
-                        <th>Nb Ordres</th>
+                        <th>Nb Trades</th>
                         <th>Stratégies Impliquées</th>
                         <th>Risque Estimé</th>
                         <th>Résultat Net</th>
@@ -1068,9 +1068,10 @@
         // Contrat unique généré depuis core/master_config.py (ops/generate_webapp_config.py)
         const ACCOUNT = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
             ? STRATEGY_CONFIG.account : { capital: 5000, dailyLossPct: 3, trailingMaxLossPct: 5, trailing: true };
-        const STARTING_BALANCE = ACCOUNT.capital;
-        // Période et provenance du dernier rapport portefeuille (ops/generate_webapp_data.py)
+        // Période, capital et provenance du dernier rapport portefeuille (ops/generate_webapp_data.py)
         const META = (typeof TRADES_META !== 'undefined') ? TRADES_META : null;
+        // Capital du backtest : gains et limites se jugent dessus, quel que soit le compte réglé.
+        const STARTING_BALANCE = (META && META.capital) || ACCOUNT.capital;
         const DATA_START = META && META.periodStart ? META.periodStart.split(' ')[0] : '2023-11-01';
         // "AAAA-MM-JJ HH:MM:SS" (heure serveur MT5) -> Date locale. Le format avec espace
         // donne "Invalid Date" dans Safari / la webview Telegram iOS : on passe en ISO "T".
@@ -1133,8 +1134,8 @@
                 (META.riskPct && META.riskPct.length === 1 ? META.strategies : []).map(k => [k, META.riskPct[0]]));
             const gaps = Object.keys(simulated).filter(k => robotRisk[k] !== undefined && robotRisk[k] !== simulated[k])
                 .map(k => `${((STRATEGY_CONFIG.strategies || {})[k] || {}).label || k} ${pct(simulated[k])} ici, ${pct(robotRisk[k])} pour le robot`);
-            if (META.capital && META.capital !== STARTING_BALANCE) {
-                gaps.push(`compte de ${META.capital.toLocaleString('fr-FR')} $ ici, ${STARTING_BALANCE.toLocaleString('fr-FR')} $ réglés`);
+            if (META.capital && META.capital !== ACCOUNT.capital) {
+                gaps.push(`compte de ${META.capital.toLocaleString('fr-FR')} $ ici, ${ACCOUNT.capital.toLocaleString('fr-FR')} $ réglés`);
             }
             const warning = document.getElementById('settings-warning');
             warning.hidden = gaps.length === 0;
@@ -1214,6 +1215,15 @@
 
         // Core Backtest Engine
         function runBacktest() {
+            if (typeof ALL_TRADES === 'undefined') {
+                const warning = document.getElementById('settings-warning');
+                warning.hidden = false;
+                warning.innerText = '⚠️ Données indisponibles : trades_data.js est introuvable. Recharge la page.';
+                return;
+            }
+            // Date effacée : on revient à la période entière au lieu de n'afficher aucun trade.
+            if (!startDateInput.value) startDateInput.value = DATA_START;
+            if (!endDateInput.value) endDateInput.value = getMaxTradeDate();
             const selectedStrategy = strategySelect.value;
             const startDate = parseTs(startDateInput.value + ' 00:00:00');
             const endDate = parseTs(endDateInput.value + ' 23:59:59');
@@ -1435,7 +1445,17 @@
             ruleBadge('challenge-phase2', 'badge-p2', worstTrail, trailLimit);
             const fundedBadge = document.getElementById('badge-funded');
             const fundedCard = document.getElementById('challenge-funded');
-            if (breach) {
+            if (selectedStrategy !== 'all' || !filteredTrades.length) {
+                // Ces trades ont été réduits par le frein du portefeuille entier : une stratégie
+                // seule n'aurait pas eu les mêmes lots, son verdict serait faux.
+                const why = filteredTrades.length ? 'Verdict seulement pour toutes les stratégies ensemble' : 'Aucun trade sur cette période';
+                fundedCard.className = 'challenge-badge pending';
+                fundedBadge.innerText = `ℹ️ ${why}`;
+                [['challenge-phase1', 'badge-p1'], ['challenge-phase2', 'badge-p2']].forEach(([card, badge]) => {
+                    document.getElementById(card).className = 'challenge-badge pending';
+                    document.getElementById(badge).innerText = '—';
+                });
+            } else if (breach) {
                 fundedCard.className = 'challenge-badge';
                 fundedBadge.innerHTML = `🔴 <strong>PERDU</strong> le ${breach.date.toLocaleDateString('fr-FR')} (limite ${breach.rule})`;
             } else {
@@ -1623,27 +1643,34 @@
             }
 
             // 7. Overlaps & Collisions calculations
-            const collisionsByHour = {};
-            tradesSortedEntry.forEach(t => {
-                const d = parseTs(t.e);
-                const dayStr = t.e.split(' ')[0];
-                const hour = d.getHours();
-                const key = `${dayStr} à ${String(hour).padStart(2, '0')}h`;
-                if (!collisionsByHour[key]) collisionsByHour[key] = [];
-                collisionsByHour[key].push(t);
-            });
-
+            // Deux trades se chevauchent si chacun s'ouvre avant la fermeture de l'autre.
+            // BTC est daté en UTC, l'or en heure serveur : même horloge pour comparer.
+            // Le serveur suit New York : +3 h du 2e dimanche de mars au 1er de novembre, sinon +2 h.
+            const sunday = (year, month, rank) => {
+                const first = new Date(year, month, 1).getDay();
+                return new Date(year, month, 1 + (7 - first) % 7 + 7 * (rank - 1));
+            };
+            const serverAheadHours = (d) =>
+                (d >= sunday(d.getFullYear(), 2, 2) && d < sunday(d.getFullYear(), 10, 1)) ? 3 : 2;
+            const onServerClock = (t, stamp) => {
+                const d = parseTs(stamp);
+                return d.getTime() + (t.s === 'btc' ? serverAheadHours(d) * 3600 * 1000 : 0);
+            };
+            const spans = tradesSortedEntry.filter(t => t.x)
+                .map(t => ({ t, from: onServerClock(t, t.e), to: onServerClock(t, t.x) }))
+                .sort((a, b) => a.from - b.from);
+            const twoDigits = (n) => String(n).padStart(2, '0');
             const hourlyCollisions = [];
-            Object.keys(collisionsByHour).forEach(key => {
-                const tList = collisionsByHour[key];
-                const strats = new Set(tList.map(t => t.s));
-                if (strats.size >= 2) {
-                    const combinedPnl = tList.reduce((sum, t) => sum + t.p, 0);
+            spans.forEach((later, index) => {
+                for (let k = 0; k < index; k += 1) {
+                    const earlier = spans[k];
+                    if (earlier.t.s === later.t.s || earlier.to <= later.from) continue;
+                    const d = new Date(later.from);
                     hourlyCollisions.push({
-                        time: key,
-                        strategies: Array.from(strats),
-                        numTrades: tList.length,
-                        pnl: combinedPnl
+                        time: `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())} à ${twoDigits(d.getHours())}h`,
+                        strategies: [earlier.t.s, later.t.s],
+                        numTrades: 2,
+                        pnl: earlier.t.p + later.t.p
                     });
                 }
             });
@@ -1657,7 +1684,7 @@
             const riskMap = cfgAll ? cfgAll.riskByStrategyKey : {};
             const labelOf = (key) => (cfgAll && cfgAll.strategies[key] && cfgAll.strategies[key].label) || key.toUpperCase();
             const estimateRisk = (keys) => keys.reduce((sum, key) => sum + (riskMap[key] || 0), 0);
-            document.getElementById('stat-collision-count').innerText = `${hourlyCollisions.length} collisions`;
+            document.getElementById('stat-collision-count').innerText = `${hourlyCollisions.length} paires`;
 
             let bestColl = null;
             let worstColl = null;

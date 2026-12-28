@@ -12,7 +12,7 @@
     <!-- FontAwesome for Premium Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
 
     <style>
         :root {
@@ -207,7 +207,7 @@
         /* Charts Grid Layout */
         .charts-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
             gap: 16px;
             margin-bottom: 20px;
         }
@@ -429,14 +429,15 @@
     </div>
 
     <!-- Data scripts -->
-    <script src="strategy_config.js?v=20261227064407"></script>
-    <script src="trades_data.js?v=20261227064407"></script>
+    <script src="strategy_config.js?v=20261228024912"></script>
+    <script src="trades_data.js?v=20261228024912"></script>
 
     <script>
-        const STARTING_BALANCE = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.account)
-            ? STRATEGY_CONFIG.account.capital : 5000;
         let chartInstances = {};
         const META = (typeof TRADES_META !== 'undefined') ? TRADES_META : null;
+        // Capital du backtest : les gains affichés en viennent, quel que soit le compte réglé.
+        const STARTING_BALANCE = (META && META.capital) || ((typeof STRATEGY_CONFIG !== 'undefined'
+            && STRATEGY_CONFIG.account) ? STRATEGY_CONFIG.account.capital : 5000);
         const DATA_START = META && META.periodStart ? META.periodStart.split(' ')[0] : '2023-11-01';
         const ACTIVE_KEYS = (typeof STRATEGY_CONFIG !== 'undefined' && STRATEGY_CONFIG.activeStrategyKeys) || [];
 
@@ -501,10 +502,10 @@
         // Main initial setup
         window.addEventListener('DOMContentLoaded', () => {
             if (typeof ALL_TRADES === 'undefined') {
-                alert("Données trades_data.js introuvables ! Exécutez le pipeline de backtest pour générer la WebApp.");
+                document.getElementById('data-provenance').innerText =
+                    '⚠️ Données indisponibles : trades_data.js est introuvable. Recharge la page.';
                 return;
             }
-            runAnalysis("max");
             if (META) {
                 const fmtDay = (d) => new Date(d.replace(' ', 'T')).toLocaleDateString('fr-FR');
                 const end = META.periodEnd || META.generatedAt;
@@ -512,6 +513,11 @@
                     `Données : rapport portefeuille du ${fmtDay(end)} · ${META.trades} trades du ` +
                     `${fmtDay(META.periodStart)} au ${fmtDay(end)} · résultats simulés, pas une garantie de performance.`;
             }
+            if (typeof Chart === 'undefined') {
+                document.getElementById('data-provenance').innerText +=
+                    ' ⚠️ Graphiques indisponibles : leur bibliothèque n’a pas pu être chargée.';
+            }
+            runAnalysis("max");
         });
 
         function runAnalysis(monthsPreset) {
@@ -656,6 +662,7 @@
             });
 
             // 3. Render all Charts
+            if (typeof Chart === 'undefined') return;
             renderEquityChart(equityPoints);
             renderStrategyPnlChart(stratStats);
             renderStrategyWinRateChart(stratStats);
